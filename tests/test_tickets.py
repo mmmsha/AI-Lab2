@@ -58,6 +58,52 @@ def test_list_and_filter_tickets(
     assert body["total"] >= 1
 
 
+def test_filter_by_assignment(
+    client: TestClient, agent_headers: dict[str, str], admin_headers: dict[str, str]
+) -> None:
+    users = client.get("/users", headers=admin_headers).json()["items"]
+    agent_id = next(u["id"] for u in users if u["email"] == "agent@example.com")
+    title = "Assignment filter example"
+    assigned, low, high = [
+        _create_ticket(client, agent_headers, title=title, priority=p)["id"]
+        for p in ("medium", "low", "high")
+    ]
+    resp = client.post(
+        f"/tickets/{assigned}/assign", headers=agent_headers, json={"assignee_id": agent_id}
+    )
+    assert resp.status_code == 200
+    resp = client.post(
+        f"/tickets/{high}/status", headers=agent_headers, json={"status": "in_progress"}
+    )
+    assert resp.status_code == 200
+
+    def check(expected: list[int], total: int, **params) -> None:
+        resp = client.get(
+            "/tickets",
+            headers=agent_headers,
+            params={"search": title, "sort": "created_at", **params},
+        )
+        assert resp.status_code == 200
+        assert resp.json()["total"] == total
+        assert [item["id"] for item in resp.json()["items"]] == expected
+
+    check([assigned, low, high], 3)
+    check([assigned], 1, is_assigned=True)
+    check([low, high], 2, is_assigned=False)
+    check([high], 2, is_assigned=False, page=2, page_size=1)
+    check([low], 1, is_assigned=False, status="open")
+    check([assigned], 1, is_assigned=True, assignee_id=agent_id, status="open")
+    check([], 0, is_assigned=False, assignee_id=agent_id)
+
+
+def test_invalid_assignment_filter(client: TestClient, user_headers: dict[str, str]) -> None:
+    assert client.get("/tickets?is_assigned=invalid", headers=user_headers).status_code == 422
+
+
+def test_assignment_filter_requires_auth(client: TestClient) -> None:
+    assert client.get("/tickets?is_assigned=false").status_code == 401
+
+
 def test_get_ticket_not_found(client: TestClient, user_headers: dict[str, str]) -> None:
     resp = client.get("/tickets/999999", headers=user_headers)
     assert resp.status_code == 404
