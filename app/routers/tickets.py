@@ -33,6 +33,7 @@ def list_tickets(
     priority: TicketPriority | None = Query(default=None),
     category: TicketCategory | None = Query(default=None),
     assignee_id: int | None = Query(default=None),
+    is_assigned: bool | None = Query(default=None),
     requester_id: int | None = Query(default=None),
     search: str | None = Query(default=None, max_length=200),
     sort: str = Query(
@@ -49,6 +50,7 @@ def list_tickets(
         priority=priority,
         category=category,
         assignee_id=assignee_id,
+        is_assigned=is_assigned,
         requester_id=requester_id,
         search=search,
         sort=sort,

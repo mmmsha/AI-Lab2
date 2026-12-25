@@ -19,6 +19,7 @@ class TicketFilters:
     priority: TicketPriority | None = None
     category: TicketCategory | None = None
     assignee_id: int | None = None
+    is_assigned: bool | None = None
     requester_id: int | None = None
     search: str | None = None
     sort: str = "-created_at"  # one of: created_at, -created_at, priority, -priority
@@ -66,6 +67,10 @@ class TicketRepository:
             clauses.append(Ticket.category == filters.category)
         if filters.assignee_id is not None:
             clauses.append(Ticket.assignee_id == filters.assignee_id)
+        if filters.is_assigned is True:
+            clauses.append(Ticket.assignee_id.is_not(None))
+        elif filters.is_assigned is False:
+            clauses.append(Ticket.assignee_id.is_(None))
         if filters.requester_id is not None:
             clauses.append(Ticket.requester_id == filters.requester_id)
         if filters.search:
